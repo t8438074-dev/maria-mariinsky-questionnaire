@@ -416,11 +416,35 @@ document.getElementById('submitBtn').addEventListener('click',async()=>{
         if(!uploaded.has(i))throw new Error('Не удалось сохранить голосовой ответ '+i+'. Проверьте его статус.');
       }
     }
-    const answers=[];
-    for(let i=1;i<=9;i++)answers.push({question:questions[i-1],answer:document.getElementById('text'+i).value.trim()});
-    const content=JSON.stringify({name:document.getElementById('personName').value.trim()||'Мария Волкова',answers,
-      portfolio:document.getElementById('portfolio').value.trim(),otherInfo:document.getElementById('otherInfo').value.trim()},null,2);
-    await send({type:'text',question:'Все текстовые ответы',textContent:content},status);
+    const textEntries=[];
+    for(let i=1;i<=9;i++){
+      const answer=document.getElementById('text'+i).value.trim();
+      if(answer)textEntries.push({question:questions[i-1],text:answer});
+    }
+    const portfolio=document.getElementById('portfolio').value.trim();
+    const otherInfo=document.getElementById('otherInfo').value.trim();
+    if(portfolio)textEntries.push({question:'Ссылки на проекты и материалы',text:portfolio});
+    if(otherInfo)textEntries.push({question:'Дополнительная информация',text:otherInfo});
+
+    const MAX_TEXT_CHUNK=10000;
+    let textPartCount=0;
+    for(const entry of textEntries){
+      const parts=[];
+      for(let offset=0;offset<entry.text.length;offset+=MAX_TEXT_CHUNK){
+        parts.push(entry.text.slice(offset,offset+MAX_TEXT_CHUNK));
+      }
+      for(let part=0;part<parts.length;part++){
+        textPartCount++;
+        status.textContent='Сохраняем текст: '+entry.question+
+          (parts.length>1?' (часть '+(part+1)+' из '+parts.length+')':'')+
+          '. Запрос '+textPartCount+' из '+textEntries.reduce((sum,item)=>sum+Math.max(1,Math.ceil(item.text.length/MAX_TEXT_CHUNK)),0)+'.';
+        await send({
+          type:'text',
+          question:entry.question+(parts.length>1?' — часть '+(part+1)+' из '+parts.length:''),
+          textContent:parts[part]
+        },status);
+      }
+    }
     const photo=document.getElementById('portrait').files[0];
     if(photo){
       status.textContent='Загружаем фотографию…';
