@@ -29,6 +29,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .record{background:var(--soft);color:var(--accent)}
 .stop{background:#f8e9e6;color:var(--danger)}
 .primary{width:100%;background:var(--accent);color:#fff;margin-top:16px;padding:15px}
+.save-text-button{display:block;width:100%;margin:8px 0 16px;background:#eef1ed;color:#303d39;border:1px solid #d6ddd7;font-size:14px;padding:12px}
 .status{font-size:13px;color:var(--muted);margin-top:9px;min-height:20px}
 audio{display:block;width:100%;margin-top:12px}
 input[type=file]{display:block;width:100%;margin-top:8px;font-size:14px}
@@ -248,7 +249,7 @@ function textStatusElement(field) {
   return status;
 }
 
-async function saveTextField(field) {
+async function saveTextField(field,force=false) {
   const input=document.getElementById(field.id);
   const value=input.value.trim();
   const status=textStatusElement(field);
@@ -256,7 +257,7 @@ async function saveTextField(field) {
     status.textContent='Пустой ответ — пропущен';
     return;
   }
-  if(getSavedText(field.key)===value) {
+  if(!force && getSavedText(field.key)===value) {
     status.textContent='Текстовый ответ сохранён';
     return;
   }
@@ -310,7 +311,23 @@ document.querySelectorAll('textarea,#personName').forEach(x=>{
 });
 textFields.forEach(field=>{
   const input=document.getElementById(field.id);
-  textStatusElement(field);
+  const status=textStatusElement(field);
+  const saveButton=document.createElement('button');
+  saveButton.type='button';
+  saveButton.className='save-text-button';
+  saveButton.textContent='Сохранить этот ответ';
+  saveButton.addEventListener('click',async()=>{
+    clearTimeout(textSaveTimers.get(field.key));
+    saveButton.disabled=true;
+    try {
+      await saveTextField(field,true);
+    } catch(error) {
+      status.textContent='Ошибка сохранения: '+error.message;
+    } finally {
+      saveButton.disabled=false;
+    }
+  });
+  status.insertAdjacentElement('afterend',saveButton);
   input.addEventListener('blur',()=>{
     clearTimeout(textSaveTimers.get(field.key));
     saveTextField(field).catch(()=>{});
@@ -518,7 +535,7 @@ document.getElementById('submitBtn').addEventListener('click',async()=>{
       }
     }
     for(const field of textFields) {
-      await saveTextField(field);
+      await saveTextField(field,true);
     }
     const photo=document.getElementById('portrait').files[0];
     if(photo){
