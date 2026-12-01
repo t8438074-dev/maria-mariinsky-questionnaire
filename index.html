@@ -190,7 +190,6 @@ const LINK_ACCESS_CODE = (() => {
     linkedCode = hashParams.get('access') || '';
     if (linkedCode) {
       sessionStorage.setItem('maria-questionnaire-access', linkedCode);
-      history.replaceState(null, '', window.location.pathname + window.location.search);
     } else {
       linkedCode = sessionStorage.getItem('maria-questionnaire-access') || '';
     }
@@ -334,12 +333,17 @@ async function uploadAudio(i,blob) {
 async function start(i) {
   if(!GOOGLE_SCRIPT_URL){alert('Организатор ещё подключает хранилище. Подождите рабочую ссылку.');return;}
   if(!code()){alert('Откройте персональную ссылку, которую прислал организатор.');return;}
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
-    alert('Браузер не поддерживает запись. Откройте страницу в актуальном Safari или Chrome.');return;
+  if (!window.isSecureContext) {
+    alert('Для записи нужен защищённый адрес HTTPS. Откройте опубликованную ссылку GitHub Pages, начинающуюся с https://.');
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    alert('Этот браузер не поддерживает запись аудио. Откройте ссылку напрямую в Safari на iPhone или Chrome на Android — не во встроенном окне мессенджера.');
+    return;
   }
   if(recorder&&recorder.state==='recording'){alert('Сначала остановите предыдущую запись.');return;}
   try {
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
     const mime=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':
       (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'');
     recorder=mime?new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000}):
@@ -369,7 +373,14 @@ async function start(i) {
   } catch(e) {
     if(stream)stream.getTracks().forEach(t=>t.stop());
     stream=null;recorder=null;
-    alert('Не удалось включить микрофон. Разрешите доступ в настройках браузера.');
+    const message = e && e.name === 'NotAllowedError'
+      ? 'Браузер запретил доступ к микрофону. В настройках телефона разрешите микрофон для Safari/Chrome и для сайта github.io, затем обновите страницу.'
+      : e && e.name === 'NotFoundError'
+        ? 'Телефон не обнаружил микрофон.'
+        : e && e.name === 'NotReadableError'
+          ? 'Микрофон занят другим приложением. Закройте его и попробуйте снова.'
+          : 'Не удалось включить микрофон (' + (e && e.name ? e.name : 'ошибка') + '). Откройте ссылку в Safari/Chrome и проверьте разрешение на микрофон.';
+    alert(message);
   }
 }
 function stop(i){if(recorder&&recorder.state==='recording'&&active===i){clearTimeout(maxTimer);recorder.stop()}}
