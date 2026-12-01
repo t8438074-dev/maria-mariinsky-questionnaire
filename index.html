@@ -48,6 +48,8 @@ input[type=file]{display:block;width:100%;margin-top:8px;font-size:14px}
 <p class="note">Запись можно прослушать и перезаписать.</p>
 <label for="personName">Имя</label>
 <input id="personName" type="text" value="Мария Волкова" autocomplete="name">
+<label for="accessCode">Код доступа</label>
+<input id="accessCode" type="password" autocomplete="off" placeholder="Код от организатора">
 </header>
 
 <div class="section">1. Твои самые сильные проекты</div>
@@ -155,179 +157,205 @@ input[type=file]{display:block;width:100%;margin-top:8px;font-size:14px}
 <label for="portrait"><strong>Прикрепить фотографию (необязательно, JPG, PNG или WebP, до 4 МБ)</strong></label>
 <input id="portrait" type="file" accept="image/jpeg,image/png,image/webp">
 <img id="photoPreview" alt="Предпросмотр фотографии">
-<button class="primary" id="exportBtn">Скачать заполненную анкету</button>
-<div class="status" id="exportStatus"></div>
+<p class="hint">Голосовые ответы отправляются в хранилище после остановки записи. Текст и фотография отправляются кнопкой ниже.</p>
+<button class="primary" id="submitBtn">Отправить текстовые ответы и фотографию</button>
+<div class="status" id="submitStatus"></div>
 <div id="message"></div>
 </section>
 </main>
 
 <script>
+const GOOGLE_SCRIPT_URL = "";
 const recordings = {};
-let activeIndex = null;
-let activeRecorder = null;
-let activeStream = null;
-const questionNames = [
-  'Твои самые сильные проекты',
-  'Центр актуальной документалистики',
-  'Один проект — от идеи до результата',
-  'Фильм «Мост с русским характером»',
-  'Russian Travel Guide',
-  'Музейный проект',
-  'Собственный продакшн',
-  'Масштаб твоей продюсерской работы',
-  'Опыт, близкий к работе Мариинского ТВ'
+const uploaded = new Set();
+let recorder = null;
+let stream = null;
+let active = 0;
+let maxTimer = null;
+const questions = [
+'Твои самые сильные проекты','Центр актуальной документалистики',
+'Один проект — от идеи до результата','Фильм «Мост с русским характером»',
+'Russian Travel Guide','Музейный проект','Собственный продакшн',
+'Масштаб твоей продюсерской работы','Опыт, близкий к работе Мариинского ТВ'
 ];
+const DRAFT = 'maria-questionnaire-draft-v3';
 
-async function startRecording(index) {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
-    alert('В этом браузере запись аудио не поддерживается. Открой страницу в Safari или Chrome последней версии.');
-    return;
-  }
-  if (activeRecorder && activeRecorder.state === 'recording') {
-    alert('Сначала останови текущую запись.');
-    return;
-  }
+function id() {
+  return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g,'');
+}
+function code() { return document.getElementById('accessCode').value.trim(); }
+function saveTextDraft() {
+  const d = {name:document.getElementById('personName').value,answers:{},
+    portfolio:document.getElementById('portfolio').value,otherInfo:document.getElementById('otherInfo').value};
+  for(let i=1;i<=9;i++) d.answers[i]=document.getElementById('text'+i).value;
+  try { localStorage.setItem(DRAFT,JSON.stringify(d)); } catch(e) {}
+}
+function restoreTextDraft() {
   try {
-    activeStream = await navigator.mediaDevices.getUserMedia({audio:true});
-    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
-      (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
-    activeRecorder = mimeType ? new MediaRecorder(activeStream,{mimeType}) : new MediaRecorder(activeStream);
-    activeIndex = index;
-    const chunks = [];
-    activeRecorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-    activeRecorder.onstop = () => {
-      const blob = new Blob(chunks,{type:activeRecorder.mimeType || 'audio/webm'});
-      recordings[index] = blob;
-      const audio = document.getElementById('audio'+index);
-      if (audio.dataset.url) URL.revokeObjectURL(audio.dataset.url);
-      const url = URL.createObjectURL(blob);
-      audio.dataset.url = url;
-      audio.src = url;
-      audio.hidden = false;
-      document.getElementById('status'+index).textContent = 'Голосовой ответ записан. Можно прослушать или записать заново.';
-      activeStream.getTracks().forEach(t=>t.stop());
-      activeStream = null;
-      activeRecorder = null;
-      activeIndex = null;
-      document.querySelector('[data-record="'+index+'"]').disabled = false;
-      document.querySelector('[data-stop="'+index+'"]').disabled = true;
+    const d=JSON.parse(localStorage.getItem(DRAFT)||'null');
+    if(!d)return;
+    if(d.name)document.getElementById('personName').value=d.name;
+    for(let i=1;i<=9;i++)if(d.answers&&typeof d.answers[i]==='string')document.getElementById('text'+i).value=d.answers[i];
+    document.getElementById('portfolio').value=d.portfolio||'';
+    document.getElementById('otherInfo').value=d.otherInfo||'';
+  } catch(e) {}
+}
+document.querySelectorAll('textarea,#personName').forEach(x=>x.addEventListener('input',saveTextDraft));
+restoreTextDraft();
+
+function base64(blob) {
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(String(r.result).split(',')[1]);
+    r.onerror=()=>reject(new Error('Не удалось прочитать файл.'));
+    r.readAsDataURL(blob);
+  });
+}
+function checkStatus(job) {
+  return new Promise((resolve,reject)=>{
+    const cb='__maria_'+id(),s=document.createElement('script');
+    let done=false;
+    const finish=()=>{if(done)return;done=true;clearTimeout(t);s.remove();try{delete window[cb]}catch(e){}};
+    const t=setTimeout(()=>{finish();reject(new Error('Не удалось проверить сохранение.'))},15000);
+    window[cb]=v=>{finish();resolve(v)};
+    s.onerror=()=>{finish();reject(new Error('Нет ответа от хранилища.'))};
+    s.src=GOOGLE_SCRIPT_URL+'?job='+encodeURIComponent(job)+'&accessCode='+encodeURIComponent(code())+'&callback='+cb;
+    document.head.appendChild(s);
+  });
+}
+async function waitSaved(job) {
+  for(let i=0;i<20;i++) {
+    const r=await checkStatus(job);
+    if(r.status==='saved')return;
+    if(r.status==='error')throw new Error(r.message||'Ошибка сохранения.');
+    await new Promise(ok=>setTimeout(ok,1100));
+  }
+  throw new Error('Сервер не подтвердил сохранение. Запись осталась в открытой странице — повторите отправку.');
+}
+async function send(payload,status) {
+  if(!GOOGLE_SCRIPT_URL)throw new Error('Организатор ещё не подключил хранилище.');
+  if(!code())throw new Error('Введите код доступа, который выдал организатор.');
+  const job=id();
+  payload.requestId=job;
+  payload.accessCode=code();
+  payload.name=document.getElementById('personName').value.trim()||'Мария Волкова';
+  status.textContent='Отправляем… Не закрывайте страницу.';
+  await fetch(GOOGLE_SCRIPT_URL,{method:'POST',mode:'no-cors',redirect:'follow',
+    headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload)});
+  await waitSaved(job);
+}
+function ext(mime) {
+  if(mime.includes('mp4'))return 'm4a';
+  if(mime.includes('ogg'))return 'ogg';
+  if(mime.includes('png'))return 'png';
+  if(mime.includes('webp'))return 'webp';
+  if(mime.includes('jpeg'))return 'jpg';
+  return 'webm';
+}
+async function uploadAudio(i,blob) {
+  const status=document.getElementById('status'+i);
+  try {
+    if(blob.size>8*1024*1024)throw new Error('Файл больше 8 МБ. Запишите ответ короче.');
+    const mime=blob.type.split(';')[0]||'audio/webm';
+    await send({type:'audio',question:questions[i-1],fileName:String(i).padStart(2,'0')+'_answer.'+ext(mime),
+      mimeType:mime,base64:await base64(blob)},status);
+    uploaded.add(i);
+    status.textContent='Голосовой ответ сохранён. Можно прослушать запись или перезаписать.';
+  } catch(e) {
+    uploaded.delete(i);
+    status.textContent='Не удалось отправить запись: '+e.message+' Запись остаётся на этой странице — повторите отправку внизу.';
+  }
+}
+async function start(i) {
+  if(!GOOGLE_SCRIPT_URL){alert('Организатор ещё подключает хранилище. Подождите рабочую ссылку.');return;}
+  if(!code()){alert('Введите код доступа, который выдал организатор.');document.getElementById('accessCode').focus();return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
+    alert('Браузер не поддерживает запись. Откройте страницу в актуальном Safari или Chrome.');return;
+  }
+  if(recorder&&recorder.state==='recording'){alert('Сначала остановите предыдущую запись.');return;}
+  try {
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const mime=MediaRecorder.isTypeSupported('audio/mp4')?'audio/mp4':
+      (MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'');
+    recorder=mime?new MediaRecorder(stream,{mimeType:mime,audioBitsPerSecond:64000}):
+      new MediaRecorder(stream,{audioBitsPerSecond:64000});
+    active=i;
+    const chunks=[];
+    recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+    recorder.onstop=async()=>{
+      const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
+      recordings[i]=blob;uploaded.delete(i);
+      const player=document.getElementById('audio'+i);
+      if(player.dataset.url)URL.revokeObjectURL(player.dataset.url);
+      player.dataset.url=URL.createObjectURL(blob);player.src=player.dataset.url;player.hidden=false;
+      if(stream)stream.getTracks().forEach(t=>t.stop());
+      stream=null;recorder=null;active=0;clearTimeout(maxTimer);
+      document.querySelector('[data-record="'+i+'"]').disabled=false;
+      document.querySelector('[data-stop="'+i+'"]').disabled=true;
+      await uploadAudio(i,blob);
     };
-    activeRecorder.start();
-    document.querySelector('[data-record="'+index+'"]').disabled = true;
-    document.querySelector('[data-stop="'+index+'"]').disabled = false;
-    document.getElementById('status'+index).textContent = 'Идёт запись…';
-  } catch (e) {
-    alert('Не удалось включить микрофон. Разреши доступ к микрофону в настройках браузера.');
+    recorder.onerror=()=>{document.getElementById('status'+i).textContent='Ошибка записи. Проверьте доступ к микрофону.'};
+    recorder.start();
+    document.querySelector('[data-record="'+i+'"]').disabled=true;
+    document.querySelector('[data-stop="'+i+'"]').disabled=false;
+    document.getElementById('status'+i).textContent='Идёт запись. Максимум 4 минуты.';
+    maxTimer=setTimeout(()=>stop(i),240000);
+  } catch(e) {
+    if(stream)stream.getTracks().forEach(t=>t.stop());
+    stream=null;recorder=null;
+    alert('Не удалось включить микрофон. Разрешите доступ в настройках браузера.');
   }
 }
-
-function stopRecording(index) {
-  if (activeRecorder && activeRecorder.state === 'recording' && activeIndex === index) activeRecorder.stop();
+function stop(i){if(recorder&&recorder.state==='recording'&&active===i){clearTimeout(maxTimer);recorder.stop()}}
+for(let i=1;i<=9;i++){
+  document.querySelector('[data-record="'+i+'"]').addEventListener('click',()=>start(i));
+  document.querySelector('[data-stop="'+i+'"]').addEventListener('click',()=>stop(i));
 }
-
-for (let i=1;i<=9;i++) {
-  document.querySelector('[data-record="'+i+'"]').addEventListener('click',()=>startRecording(i));
-  document.querySelector('[data-stop="'+i+'"]').addEventListener('click',()=>stopRecording(i));
-}
-
 document.getElementById('portrait').addEventListener('change',e=>{
-  const file=e.target.files && e.target.files[0];
-  const preview=document.getElementById('photoPreview');
-  if (!file) { preview.style.display='none'; return; }
-  if (file.size > 4*1024*1024) { alert('Фотография должна быть не больше 4 МБ.'); e.target.value=''; preview.style.display='none'; return; }
-  preview.src=URL.createObjectURL(file);
-  preview.style.display='block';
+  const f=e.target.files&&e.target.files[0],p=document.getElementById('photoPreview');
+  if(!f){p.style.display='none';return}
+  if(f.size>4*1024*1024){alert('Фотография должна быть не больше 4 МБ.');e.target.value='';p.style.display='none';return}
+  p.src=URL.createObjectURL(f);p.style.display='block';
 });
-
-function crc32(data) {
-  let crc = 0xffffffff;
-  for (let i=0;i<data.length;i++) {
-    crc ^= data[i];
-    for (let j=0;j<8;j++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-  }
-  return (crc ^ 0xffffffff) >>> 0;
-}
-function u16(n){return [n&255,(n>>>8)&255];}
-function u32(n){return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];}
-function concat(parts){
-  const size=parts.reduce((s,p)=>s+p.length,0);
-  const out=new Uint8Array(size); let offset=0;
-  for(const part of parts){out.set(part,offset);offset+=part.length;}
-  return out;
-}
-async function makeZip(entries) {
-  const encoder=new TextEncoder();
-  const local=[], central=[];
-  let offset=0;
-  for(const entry of entries) {
-    const name=encoder.encode(entry.name);
-    const data=entry.data instanceof Uint8Array ? entry.data : new Uint8Array(await entry.data.arrayBuffer());
-    const crc=crc32(data);
-    const localHeader=new Uint8Array([
-      ...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),
-      ...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),
-      ...u16(name.length),...u16(0)
-    ]);
-    local.push(localHeader,name,data);
-    const centralHeader=new Uint8Array([
-      ...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),
-      ...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),
-      ...u16(name.length),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset)
-    ]);
-    central.push(centralHeader,name);
-    offset += localHeader.length+name.length+data.length;
-  }
-  const centralBytes=concat(central);
-  const end=new Uint8Array([
-    ...u32(0x06054b50),...u16(0),...u16(0),...u16(entries.length),...u16(entries.length),
-    ...u32(centralBytes.length),...u32(offset),...u16(0)
-  ]);
-  return new Blob([...local,centralBytes,end],{type:'application/zip'});
-}
-function sanitize(name){return name.replace(/[\\/:*?"<>|]/g,'_');}
-document.getElementById('exportBtn').addEventListener('click',async()=>{
-  if(activeRecorder && activeRecorder.state==='recording'){alert('Сначала останови текущую запись.');return;}
-  const btn=document.getElementById('exportBtn');
-  const status=document.getElementById('exportStatus');
-  btn.disabled=true;btn.textContent='Собираем архив…';
-  try{
-    const name=document.getElementById('personName').value.trim() || 'Мария Волкова';
-    const lines=['Анкета для Марии Волковой','Имя: '+name,''];
-    const entries=[];
-    let audioCount=0;
+document.getElementById('submitBtn').addEventListener('click',async()=>{
+  if(recorder&&recorder.state==='recording'){alert('Сначала остановите запись.');return}
+  const btn=document.getElementById('submitBtn'),status=document.getElementById('submitStatus'),msg=document.getElementById('message');
+  btn.disabled=true;msg.className='';msg.textContent='';
+  try {
+    if(!code())throw new Error('Введите код доступа, который выдал организатор.');
     for(let i=1;i<=9;i++){
-      const text=document.getElementById('text'+i).value.trim();
-      lines.push(questionNames[i-1],text || (recordings[i] ? '[Голосовой ответ — в аудиофайле]' : '[Ответ не заполнен]'),'');
-      if(recordings[i]){
-        const blob=recordings[i];
-        const ext=blob.type.includes('mp4')?'.mp4':(blob.type.includes('ogg')?'.ogg':'.webm');
-        entries.push({name:'Аудио/'+String(i).padStart(2,'0')+'_'+sanitize(questionNames[i-1])+ext,data:blob});
-        audioCount++;
+      if(recordings[i]&&!uploaded.has(i)){
+        await uploadAudio(i,recordings[i]);
+        if(!uploaded.has(i))throw new Error('Не удалось сохранить голосовой ответ '+i+'. Проверьте его статус.');
       }
     }
-    lines.push('В конце — материалы',document.getElementById('portfolio').value.trim(),'','Дополнительная информация',document.getElementById('otherInfo').value.trim());
-    entries.unshift({name:'Ответы_Марии.txt',data:new TextEncoder().encode(lines.join('\n'))});
+    const answers=[];
+    for(let i=1;i<=9;i++)answers.push({question:questions[i-1],answer:document.getElementById('text'+i).value.trim()});
+    const content=JSON.stringify({name:document.getElementById('personName').value.trim()||'Мария Волкова',answers,
+      portfolio:document.getElementById('portfolio').value.trim(),otherInfo:document.getElementById('otherInfo').value.trim()},null,2);
+    await send({type:'text',question:'Все текстовые ответы',textContent:content},status);
     const photo=document.getElementById('portrait').files[0];
     if(photo){
-      const ext=photo.type==='image/png'?'.png':(photo.type==='image/webp'?'.webp':'.jpg');
-      entries.push({name:'Фотография/Портрет'+ext,data:photo});
+      status.textContent='Загружаем фотографию…';
+      await send({type:'photo',question:'Фотография для резюме',fileName:'Портрет_Марии.'+ext(photo.type),
+        mimeType:photo.type,base64:await base64(photo)},status);
     }
-    const zip=await makeZip(entries);
-    const url=URL.createObjectURL(zip);
-    const a=document.createElement('a');
-    a.href=url;a.download='Анкета_Мария_Волкова.zip';
-    document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
-    status.textContent='Архив собран. В нём текстовые ответы'+(audioCount?', '+audioCount+' аудиозаписей':'')+(photo?', фотография':'')+'. Отправь ZIP-файл собеседнику.';
-    const msg=document.getElementById('message');
-    msg.textContent='Анкета подготовлена к отправке.';
-    msg.className='ok';
-  }catch(error){
-    status.textContent='Не получилось собрать архив: '+error.message;
-  }finally{
-    btn.disabled=false;btn.textContent='Скачать заполненную анкету';
-  }
+    status.textContent='Готово. Ответы'+(photo?' и фотография':'')+' сохранены.';
+    msg.textContent='Анкета отправлена. Все материалы находятся в папке организатора.';msg.className='ok';
+    try{localStorage.removeItem(DRAFT)}catch(e){}
+  } catch(e) {
+    status.textContent='Не удалось завершить отправку: '+e.message;
+    msg.textContent='Не закрывайте страницу. Проверьте статусы записей и повторите отправку.';msg.className='error';
+  } finally {btn.disabled=false}
 });
+if(!GOOGLE_SCRIPT_URL){
+  const n=document.createElement('p');n.className='note';
+  n.textContent='Организатор подключает хранилище. Пока не заполняйте анкету — дождитесь рабочей ссылки.';
+  document.querySelector('main header').appendChild(n);
+  document.querySelectorAll('[data-record],[data-stop]').forEach(x=>x.disabled=true);
+  document.getElementById('submitBtn').disabled=true;
+}
+
 </script>
 </body>
 </html>
