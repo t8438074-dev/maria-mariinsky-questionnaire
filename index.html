@@ -213,8 +213,88 @@ function restoreTextDraft() {
     document.getElementById('otherInfo').value=d.otherInfo||'';
   } catch(e) {}
 }
-document.querySelectorAll('textarea,#personName').forEach(x=>x.addEventListener('input',saveTextDraft));
 restoreTextDraft();
+
+const textFields = [
+  ...questions.map((question,index)=>({id:'text'+(index+1),key:'answer-'+(index+1),question})),
+  {id:'portfolio',key:'portfolio',question:'Ссылки на проекты и материалы'},
+  {id:'otherInfo',key:'otherInfo',question:'Дополнительная информация'}
+];
+const textSaving = new Map();
+const savedTextPrefix = 'maria-text-saved-v1:';
+
+function textStatusElement(field) {
+  const input=document.getElementById(field.id);
+  let status=document.getElementById('text-status-'+field.key);
+  if(!status) {
+    status=document.createElement('div');
+    status.className='status';
+    status.id='text-status-'+field.key;
+    status.textContent='Текстовый ответ ещё не отправлен';
+    input.insertAdjacentElement('afterend',status);
+  }
+  return status;
+}
+
+async function saveTextField(field) {
+  const input=document.getElementById(field.id);
+  const value=input.value.trim();
+  const status=textStatusElement(field);
+  if(!value) {
+    status.textContent='Пустой ответ — пропущен';
+    return;
+  }
+  if(localStorage.getItem(savedTextPrefix+field.key)===value) {
+    status.textContent='Текстовый ответ сохранён';
+    return;
+  }
+  const pending=textSaving.get(field.key);
+  if(pending) {
+    await pending.promise;
+    if(pending.value===value)return;
+    return saveTextField(field);
+  }
+  const promise=(async()=>{
+    status.textContent='Сохраняем текстовый ответ…';
+    const chunkSize=8000;
+    const count=Math.ceil(value.length/chunkSize);
+    for(let offset=0,part=1;offset<value.length;offset+=chunkSize,part++) {
+      const chunk=value.slice(offset,offset+chunkSize);
+      const question=field.question+(count>1?' — часть '+part+' из '+count:'');
+      await send({type:'text',question,textContent:chunk},status);
+    }
+    localStorage.setItem(savedTextPrefix+field.key,value);
+    status.textContent='Текстовый ответ сохранён';
+  })();
+  textSaving.set(field.key,{value,promise});
+  try {
+    await promise;
+  } catch(error) {
+    status.textContent='Не удалось сохранить текст: '+error.message;
+    throw error;
+  } finally {
+    const current=textSaving.get(field.key);
+    if(current&&current.promise===promise)textSaving.delete(field.key);
+  }
+}
+
+document.querySelectorAll('textarea,#personName').forEach(x=>{
+  x.addEventListener('input',()=>{
+    saveTextDraft();
+    const field=textFields.find(item=>item.id===x.id);
+    if(field) {
+      const status=textStatusElement(field);
+      if(localStorage.getItem(savedTextPrefix+field.key)!==x.value.trim()) {
+        status.textContent='Есть несохранённые изменения';
+      }
+    }
+  });
+});
+textFields.forEach(field=>{
+  const input=document.getElementById(field.id);
+  textStatusElement(field);
+  input.addEventListener('blur',()=>{saveTextField(field).catch(()=>{});});
+});
 
 async function openAudioDB() {
   return new Promise((resolve,reject)=>{
@@ -416,34 +496,8 @@ document.getElementById('submitBtn').addEventListener('click',async()=>{
         if(!uploaded.has(i))throw new Error('Не удалось сохранить голосовой ответ '+i+'. Проверьте его статус.');
       }
     }
-    const textEntries=[];
-    for(let i=1;i<=9;i++){
-      const answer=document.getElementById('text'+i).value.trim();
-      if(answer)textEntries.push({question:questions[i-1],text:answer});
-    }
-    const portfolio=document.getElementById('portfolio').value.trim();
-    const otherInfo=document.getElementById('otherInfo').value.trim();
-    if(portfolio)textEntries.push({question:'Ссылки на проекты и материалы',text:portfolio});
-    if(otherInfo)textEntries.push({question:'Дополнительная информация',text:otherInfo});
-
-    const MAX_TEXT_CHUNK=10000;
-    let textPartCount=0;
-    for(const entry of textEntries){
-      const parts=[];
-      for(let offset=0;offset<entry.text.length;offset+=MAX_TEXT_CHUNK){
-        parts.push(entry.text.slice(offset,offset+MAX_TEXT_CHUNK));
-      }
-      for(let part=0;part<parts.length;part++){
-        textPartCount++;
-        status.textContent='Сохраняем текст: '+entry.question+
-          (parts.length>1?' (часть '+(part+1)+' из '+parts.length+')':'')+
-          '. Запрос '+textPartCount+' из '+textEntries.reduce((sum,item)=>sum+Math.max(1,Math.ceil(item.text.length/MAX_TEXT_CHUNK)),0)+'.';
-        await send({
-          type:'text',
-          question:entry.question+(parts.length>1?' — часть '+(part+1)+' из '+parts.length:''),
-          textContent:parts[part]
-        },status);
-      }
+    for(const field of textFields) {
+      await saveTextField(field);
     }
     const photo=document.getElementById('portrait').files[0];
     if(photo){
