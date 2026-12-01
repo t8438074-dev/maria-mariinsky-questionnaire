@@ -179,6 +179,8 @@ const questions = [
 'Масштаб твоей продюсерской работы','Опыт, близкий к работе Мариинского ТВ'
 ];
 const DRAFT = 'maria-questionnaire-draft-v3';
+const AUDIO_DB = 'MariaQuestionnaireAudio';
+const AUDIO_STORE = 'recordings';
 
 function id() {
   return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g,'');
@@ -202,6 +204,57 @@ function restoreTextDraft() {
 }
 document.querySelectorAll('textarea,#personName').forEach(x=>x.addEventListener('input',saveTextDraft));
 restoreTextDraft();
+
+async function openAudioDB() {
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(AUDIO_DB,1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(AUDIO_STORE))req.result.createObjectStore(AUDIO_STORE)};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function saveAudioLocally(index,blob) {
+  const db=await openAudioDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(AUDIO_STORE,'readwrite');
+    tx.objectStore(AUDIO_STORE).put(blob,String(index));
+    tx.oncomplete=()=>{db.close();resolve()};
+    tx.onerror=()=>{db.close();reject(tx.error)};
+  });
+}
+async function restoreLocalAudio() {
+  try {
+    const db=await openAudioDB();
+    const rows=await new Promise((resolve,reject)=>{
+      const out=[];
+      const tx=db.transaction(AUDIO_STORE,'readonly');
+      const req=tx.objectStore(AUDIO_STORE).openCursor();
+      req.onsuccess=()=>{
+        const cursor=req.result;
+        if(cursor){out.push({index:Number(cursor.key),blob:cursor.value});cursor.continue()}
+        else resolve(out);
+      };
+      req.onerror=()=>reject(req.error);
+    });
+    db.close();
+    rows.forEach(({index,blob})=>{
+      if(!index||!blob)return;
+      recordings[index]=blob;
+      const player=document.getElementById('audio'+index);
+      player.dataset.url=URL.createObjectURL(blob);
+      player.src=player.dataset.url;
+      player.hidden=false;
+      if(localStorage.getItem('maria-audio-uploaded-'+index)==='yes'){
+        uploaded.add(index);
+        document.getElementById('status'+index).textContent='Голосовой ответ уже сохранён. Можно прослушать запись.';
+      }else{
+        document.getElementById('status'+index).textContent='Запись сохранена на телефоне. Нажмите отправку внизу, чтобы повторить загрузку.';
+      }
+    });
+  } catch(error) {}
+}
+
+restoreLocalAudio();
 
 function base64(blob) {
   return new Promise((resolve,reject)=>{
@@ -284,7 +337,7 @@ async function start(i) {
     recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
     recorder.onstop=async()=>{
       const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
-      recordings[i]=blob;uploaded.delete(i);
+      recordings[i]=blob;uploaded.delete(i);localStorage.removeItem('maria-audio-uploaded-'+i);
       const player=document.getElementById('audio'+i);
       if(player.dataset.url)URL.revokeObjectURL(player.dataset.url);
       player.dataset.url=URL.createObjectURL(blob);player.src=player.dataset.url;player.hidden=false;
@@ -292,7 +345,7 @@ async function start(i) {
       stream=null;recorder=null;active=0;clearTimeout(maxTimer);
       document.querySelector('[data-record="'+i+'"]').disabled=false;
       document.querySelector('[data-stop="'+i+'"]').disabled=true;
-      await uploadAudio(i,blob);
+      try{await saveAudioLocally(i,blob)}catch(storageError){}\n      await uploadAudio(i,blob);
     };
     recorder.onerror=()=>{document.getElementById('status'+i).textContent='Ошибка записи. Проверьте доступ к микрофону.'};
     recorder.start();
