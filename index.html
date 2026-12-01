@@ -48,8 +48,6 @@ input[type=file]{display:block;width:100%;margin-top:8px;font-size:14px}
 <p class="note">Запись можно прослушать и перезаписать.</p>
 <label for="personName">Имя</label>
 <input id="personName" type="text" value="Мария Волкова" autocomplete="name">
-<label for="accessCode">Код доступа</label>
-<input id="accessCode" type="password" autocomplete="off" placeholder="Код от организатора">
 </header>
 
 <div class="section">1. Твои самые сильные проекты</div>
@@ -185,7 +183,21 @@ const AUDIO_STORE = 'recordings';
 function id() {
   return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).replace(/-/g,'');
 }
-function code() { return document.getElementById('accessCode').value.trim(); }
+const LINK_ACCESS_CODE = (() => {
+  let linkedCode = '';
+  try {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    linkedCode = hashParams.get('access') || '';
+    if (linkedCode) {
+      sessionStorage.setItem('maria-questionnaire-access', linkedCode);
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    } else {
+      linkedCode = sessionStorage.getItem('maria-questionnaire-access') || '';
+    }
+  } catch (error) {}
+  return linkedCode;
+})();
+function code() { return LINK_ACCESS_CODE; }
 function saveTextDraft() {
   const d = {name:document.getElementById('personName').value,answers:{},
     portfolio:document.getElementById('portfolio').value,otherInfo:document.getElementById('otherInfo').value};
@@ -287,7 +299,7 @@ async function waitSaved(job) {
 }
 async function send(payload,status) {
   if(!GOOGLE_SCRIPT_URL)throw new Error('Организатор ещё не подключил хранилище.');
-  if(!code())throw new Error('Введите код доступа, который выдал организатор.');
+  if(!code())throw new Error('Откройте персональную ссылку, которую прислал организатор.');
   const job=id();
   payload.requestId=job;
   payload.accessCode=code();
@@ -321,7 +333,7 @@ async function uploadAudio(i,blob) {
 }
 async function start(i) {
   if(!GOOGLE_SCRIPT_URL){alert('Организатор ещё подключает хранилище. Подождите рабочую ссылку.');return;}
-  if(!code()){alert('Введите код доступа, который выдал организатор.');document.getElementById('accessCode').focus();return;}
+  if(!code()){alert('Откройте персональную ссылку, которую прислал организатор.');return;}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.MediaRecorder){
     alert('Браузер не поддерживает запись. Откройте страницу в актуальном Safari или Chrome.');return;
   }
