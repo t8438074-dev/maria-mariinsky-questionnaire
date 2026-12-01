@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f6f2">
+<title>Анкета для Марии Волковой</title>
+<style>
+:root{color-scheme:light;--paper:#f7f6f2;--card:#fff;--ink:#20201e;--muted:#6f706d;--line:#e5e3dc;--accent:#303d39;--soft:#eef1ed;--danger:#8f3430}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main{width:min(760px,100%);margin:0 auto;padding:24px 16px 56px}
+header,.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:14px}
+h1{font-family:Georgia,serif;font-size:30px;line-height:1.15;font-weight:500;margin:0 0 16px}
+h2{font-size:19px;line-height:1.35;margin:0 0 12px;font-weight:650}
+h3{font-size:16px;margin:20px 0 8px}
+p{margin:9px 0 12px}
+.intro{font-size:16px}
+.note{color:var(--muted);font-size:14px}
+label{display:block;font-weight:600;margin:14px 0 7px}
+input[type=text],textarea{font:inherit;width:100%;padding:12px 13px;border:1px solid #d4d3cc;border-radius:10px;background:#fff;color:var(--ink)}
+textarea{min-height:106px;resize:vertical}
+.section{margin:25px 2px 10px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.question{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:13px}
+.question p{margin-top:0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{appearance:none;border:0;border-radius:10px;padding:12px 16px;font:600 15px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.record{background:var(--soft);color:var(--accent)}
+.stop{background:#f8e9e6;color:var(--danger)}
+.primary{width:100%;background:var(--accent);color:#fff;margin-top:16px;padding:15px}
+.status{font-size:13px;color:var(--muted);margin-top:9px;min-height:20px}
+audio{display:block;width:100%;margin-top:12px}
+input[type=file]{display:block;width:100%;margin-top:8px;font-size:14px}
+#photoPreview{display:none;max-width:180px;max-height:180px;object-fit:cover;border-radius:10px;margin-top:12px}
+#message{display:none;margin-top:12px;padding:12px;border-radius:10px;font-size:14px}
+#message.ok{display:block;background:#e6f2e8;color:#245a31}
+#message.error{display:block;background:#f8e9e6;color:#8f3430}
+.hint{color:var(--muted);font-size:14px}
+@media(max-width:520px){main{padding:12px 10px 36px}header,.card,.question{padding:16px;border-radius:13px}h1{font-size:26px}h2{font-size:18px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Анкета для Марии Волковой</h1>
+<p class="intro"><strong>Не нужно подбирать специальные формулировки — рассказывай своими словами.</strong> Можно отвечать голосом или текстом.</p>
+<p class="note">Запись можно прослушать и перезаписать.</p>
+<label for="personName">Имя</label>
+<input id="personName" type="text" value="Мария Волкова" autocomplete="name">
+</header>
+
+<div class="section">1. Твои самые сильные проекты</div>
+<section class="question" data-q="1">
+<h2>Назови 3–4 проекта, которые лучше всего показывают тебя как продюсера. Укажи годы.</h2>
+<p>Что это был за проект и какой продукт в итоге получился? Что ты делала лично, кто участвовал в работе и что получилось? Например, какие были технические или временные ограничения и как их удалось решить?</p>
+<label for="text1">Письменный ответ</label>
+<textarea id="text1"></textarea>
+<div class="actions"><button class="record" data-record="1">● Записать ответ</button><button class="stop" data-stop="1" disabled>Остановить</button></div>
+<div class="status" id="status1">Голосовой ответ пока не записан</div><audio id="audio1" controls hidden></audio>
+</section>
+
+<div class="section">2. Центр актуальной документалистики</div>
+<section class="question" data-q="2">
+<h2>Чем сейчас занимается Центр? Какие проекты проходят через тебя?</h2>
+<p>Что именно ты делаешь: придумываешь проекты, ищешь финансирование и партнёров, собираешь команду, организуешь съёмки, контролируешь монтаж и выпуск? За какие этапы отвечаешь лично? Сколько проектов примерно вы реализовали за последние несколько лет?</p>
+<label for="text2">Письменный ответ</label>
+<textarea id="text2"></textarea>
+<div class="actions"><button class="record" data-record="2">● Записать ответ</button><button class="stop" data-stop="2" disabled>Остановить</button></div>
+<div class="status" id="status2">Голосовой ответ пока не записан</div><audio id="audio2" controls hidden></audio>
+</section>
+
+<div class="section">3. Один проект — от идеи до результата</div>
+<section class="question" data-q="3">
+<h2>Выбери один проект Центра актуальной документалистики, которым особенно гордишься.</h2>
+<p>Как появилась идея? Какую задачу нужно было решить? Что ты организовала и какие решения принимала лично? Какая была команда, сколько времени заняла работа и что получилось в итоге? Были ли сложности со сроками, бюджетом, ресурсами, поиском специалистов или партнёров? Как ты их решила?</p>
+<label for="text3">Письменный ответ</label>
+<textarea id="text3"></textarea>
+<div class="actions"><button class="record" data-record="3">● Записать ответ</button><button class="stop" data-stop="3" disabled>Остановить</button></div>
+<div class="status" id="status3">Голосовой ответ пока не записан</div><audio id="audio3" controls hidden></audio>
+</section>
+
+<div class="section">4. Фильм «Мост с русским характером»</div>
+<section class="question" data-q="4">
+<h2>Какая задача стояла перед создателями фильма, для кого он создавался и какая у тебя была роль в проекте?</h2>
+<p>В резюме указаны медаль Президента РФ и благодарность министра транспорта. Кому именно они были вручены — лично тебе, команде или авторам проекта? За что конкретно?</p>
+<label for="text4">Письменный ответ</label>
+<textarea id="text4"></textarea>
+<div class="actions"><button class="record" data-record="4">● Записать ответ</button><button class="stop" data-stop="4" disabled>Остановить</button></div>
+<div class="status" id="status4">Голосовой ответ пока не записан</div><audio id="audio4" controls hidden></audio>
+</section>
+
+<div class="section">5. Russian Travel Guide</div>
+<section class="question" data-q="5">
+<h2>675 фильмов и программ за 6,5 лет — это общий выпуск студии или проекты, которые находились непосредственно под твоим продюсерским руководством? За какие процессы ты отвечала?</h2>
+<p>Как была организована работа: планирование производства, съёмки, формирование команды, сметы, сроки, контроль качества и выпуск? Расскажи о фильме в формате 4К, который в резюме назван первым в России: что это был за проект, в чём состояла его особенность и что именно ты делала? С какими сложностями столкнулась и как их решила?</p>
+<label for="text5">Письменный ответ</label>
+<textarea id="text5"></textarea>
+<div class="actions"><button class="record" data-record="5">● Записать ответ</button><button class="stop" data-stop="5" disabled>Остановить</button></div>
+<div class="status" id="status5">Голосовой ответ пока не записан</div><audio id="audio5" controls hidden></audio>
+</section>
+
+<div class="section">6. Собственный продакшн и музейный проект</div>
+<section class="question" data-q="6">
+<h2>Музей. Как называется музей, который ты развивала? Как называлась твоя должность или роль? Какая перед тобой стояла задача и что удалось сделать за время работы?</h2>
+<p>Какие конкретные результаты можно показать? Например, созданные экспозиции, видеоматериалы, мультимедийные решения, мероприятия, новые форматы или другие изменения. Если есть цифры — добавь.</p>
+<label for="text6">Письменный ответ</label>
+<textarea id="text6"></textarea>
+<div class="actions"><button class="record" data-record="6">● Записать ответ</button><button class="stop" data-stop="6" disabled>Остановить</button></div>
+<div class="status" id="status6">Голосовой ответ пока не записан</div><audio id="audio6" controls hidden></audio>
+</section>
+
+<section class="question" data-q="7">
+<h2>Собственный продакшн. Расскажи, как ты его создала и какие проекты он реализует.</h2>
+<p>Какие работы считаешь самыми сильными? Что ты делала лично, кто участвовал в проектах? Если новый сайт продакшна работает, пришли ссылку в конце анкеты.</p>
+<label for="text7">Письменный ответ</label>
+<textarea id="text7"></textarea>
+<div class="actions"><button class="record" data-record="7">● Записать ответ</button><button class="stop" data-stop="7" disabled>Остановить</button></div>
+<div class="status" id="status7">Голосовой ответ пока не записан</div><audio id="audio7" controls hidden></audio>
+</section>
+
+<div class="section">7. Масштаб твоей продюсерской работы</div>
+<section class="question" data-q="8">
+<h2>Какой самой большой командой ты руководила? Сколько проектов одновременно могла вести? С какими бюджетами работала? С какими заказчиками и партнёрами взаимодействовала?</h2>
+<p>Бюджеты можно указать примерным диапазоном. Вспомни эпизод, когда возникла проблема со сроками, бюджетом, командой или подрядчиком. Расскажи по трём пунктам: что произошло → что ты предприняла и как именно → к какому результату это привело.</p>
+<label for="text8">Письменный ответ</label>
+<textarea id="text8"></textarea>
+<div class="actions"><button class="record" data-record="8">● Записать ответ</button><button class="stop" data-stop="8" disabled>Остановить</button></div>
+<div class="status" id="status8">Голосовой ответ пока не записан</div><audio id="audio8" controls hidden></audio>
+</section>
+
+<div class="section">8. Опыт, близкий к работе Мариинского ТВ</div>
+<section class="question" data-q="9">
+<h2>Был ли у тебя опыт съёмок, связанных с театром, музыкой, концертами, культурными учреждениями или сценическими событиями?</h2>
+<p>Есть ли опыт многокамерных съёмок, работы с ПТС, трансляций и интервью? Расскажи, что именно ты делала в таких проектах. Если такого опыта не было, так и напиши.</p>
+<label for="text9">Письменный ответ</label>
+<textarea id="text9"></textarea>
+<div class="actions"><button class="record" data-record="9">● Записать ответ</button><button class="stop" data-stop="9" disabled>Остановить</button></div>
+<div class="status" id="status9">Голосовой ответ пока не записан</div><audio id="audio9" controls hidden></audio>
+</section>
+
+<section class="card">
+<h2>В конце — материалы</h2>
+<p><strong>Пришли ссылки на проекты, которые лучше всего показывают твой опыт: фильмы, программы, публикации, сайт продакшна, музейный проект и другие работы.</strong></p>
+<p>Рядом с каждой ссылкой коротко напиши, что именно ты делала в этом проекте. Например: разработка идеи, подбор команды и подрядчиков, организация съёмок, управление сроками и сметами, контроль постпродакшна.</p>
+<label for="portfolio">Ссылки на проекты и твоя роль</label>
+<textarea id="portfolio"></textarea>
+<label for="otherInfo">Дополнительная информация</label>
+<textarea id="otherInfo"></textarea>
+</section>
+
+<section class="card">
+<h2>Фотография для резюме</h2>
+<p>Оптимальный вариант: голова и плечи или по грудь; нейтральный спокойный фон без лишних деталей; естественный профессиональный образ, без яркого вечернего макияжа.</p>
+<label for="portrait"><strong>Прикрепить фотографию (необязательно, JPG, PNG или WebP, до 4 МБ)</strong></label>
+<input id="portrait" type="file" accept="image/jpeg,image/png,image/webp">
+<img id="photoPreview" alt="Предпросмотр фотографии">
+<button class="primary" id="exportBtn">Скачать заполненную анкету</button>
+<div class="status" id="exportStatus"></div>
+<div id="message"></div>
+</section>
+</main>
+
+<script>
+const recordings = {};
+let activeIndex = null;
+let activeRecorder = null;
+let activeStream = null;
+const questionNames = [
+  'Твои самые сильные проекты',
+  'Центр актуальной документалистики',
+  'Один проект — от идеи до результата',
+  'Фильм «Мост с русским характером»',
+  'Russian Travel Guide',
+  'Музейный проект',
+  'Собственный продакшн',
+  'Масштаб твоей продюсерской работы',
+  'Опыт, близкий к работе Мариинского ТВ'
+];
+
+async function startRecording(index) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    alert('В этом браузере запись аудио не поддерживается. Открой страницу в Safari или Chrome последней версии.');
+    return;
+  }
+  if (activeRecorder && activeRecorder.state === 'recording') {
+    alert('Сначала останови текущую запись.');
+    return;
+  }
+  try {
+    activeStream = await navigator.mediaDevices.getUserMedia({audio:true});
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' :
+      (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '');
+    activeRecorder = mimeType ? new MediaRecorder(activeStream,{mimeType}) : new MediaRecorder(activeStream);
+    activeIndex = index;
+    const chunks = [];
+    activeRecorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    activeRecorder.onstop = () => {
+      const blob = new Blob(chunks,{type:activeRecorder.mimeType || 'audio/webm'});
+      recordings[index] = blob;
+      const audio = document.getElementById('audio'+index);
+      if (audio.dataset.url) URL.revokeObjectURL(audio.dataset.url);
+      const url = URL.createObjectURL(blob);
+      audio.dataset.url = url;
+      audio.src = url;
+      audio.hidden = false;
+      document.getElementById('status'+index).textContent = 'Голосовой ответ записан. Можно прослушать или записать заново.';
+      activeStream.getTracks().forEach(t=>t.stop());
+      activeStream = null;
+      activeRecorder = null;
+      activeIndex = null;
+      document.querySelector('[data-record="'+index+'"]').disabled = false;
+      document.querySelector('[data-stop="'+index+'"]').disabled = true;
+    };
+    activeRecorder.start();
+    document.querySelector('[data-record="'+index+'"]').disabled = true;
+    document.querySelector('[data-stop="'+index+'"]').disabled = false;
+    document.getElementById('status'+index).textContent = 'Идёт запись…';
+  } catch (e) {
+    alert('Не удалось включить микрофон. Разреши доступ к микрофону в настройках браузера.');
+  }
+}
+
+function stopRecording(index) {
+  if (activeRecorder && activeRecorder.state === 'recording' && activeIndex === index) activeRecorder.stop();
+}
+
+for (let i=1;i<=9;i++) {
+  document.querySelector('[data-record="'+i+'"]').addEventListener('click',()=>startRecording(i));
+  document.querySelector('[data-stop="'+i+'"]').addEventListener('click',()=>stopRecording(i));
+}
+
+document.getElementById('portrait').addEventListener('change',e=>{
+  const file=e.target.files && e.target.files[0];
+  const preview=document.getElementById('photoPreview');
+  if (!file) { preview.style.display='none'; return; }
+  if (file.size > 4*1024*1024) { alert('Фотография должна быть не больше 4 МБ.'); e.target.value=''; preview.style.display='none'; return; }
+  preview.src=URL.createObjectURL(file);
+  preview.style.display='block';
+});
+
+function crc32(data) {
+  let crc = 0xffffffff;
+  for (let i=0;i<data.length;i++) {
+    crc ^= data[i];
+    for (let j=0;j<8;j++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function u16(n){return [n&255,(n>>>8)&255];}
+function u32(n){return [n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];}
+function concat(parts){
+  const size=parts.reduce((s,p)=>s+p.length,0);
+  const out=new Uint8Array(size); let offset=0;
+  for(const part of parts){out.set(part,offset);offset+=part.length;}
+  return out;
+}
+async function makeZip(entries) {
+  const encoder=new TextEncoder();
+  const local=[], central=[];
+  let offset=0;
+  for(const entry of entries) {
+    const name=encoder.encode(entry.name);
+    const data=entry.data instanceof Uint8Array ? entry.data : new Uint8Array(await entry.data.arrayBuffer());
+    const crc=crc32(data);
+    const localHeader=new Uint8Array([
+      ...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),
+      ...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),
+      ...u16(name.length),...u16(0)
+    ]);
+    local.push(localHeader,name,data);
+    const centralHeader=new Uint8Array([
+      ...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),
+      ...u16(0),...u16(0),...u32(crc),...u32(data.length),...u32(data.length),
+      ...u16(name.length),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset)
+    ]);
+    central.push(centralHeader,name);
+    offset += localHeader.length+name.length+data.length;
+  }
+  const centralBytes=concat(central);
+  const end=new Uint8Array([
+    ...u32(0x06054b50),...u16(0),...u16(0),...u16(entries.length),...u16(entries.length),
+    ...u32(centralBytes.length),...u32(offset),...u16(0)
+  ]);
+  return new Blob([...local,centralBytes,end],{type:'application/zip'});
+}
+function sanitize(name){return name.replace(/[\\/:*?"<>|]/g,'_');}
+document.getElementById('exportBtn').addEventListener('click',async()=>{
+  if(activeRecorder && activeRecorder.state==='recording'){alert('Сначала останови текущую запись.');return;}
+  const btn=document.getElementById('exportBtn');
+  const status=document.getElementById('exportStatus');
+  btn.disabled=true;btn.textContent='Собираем архив…';
+  try{
+    const name=document.getElementById('personName').value.trim() || 'Мария Волкова';
+    const lines=['Анкета для Марии Волковой','Имя: '+name,''];
+    const entries=[];
+    let audioCount=0;
+    for(let i=1;i<=9;i++){
+      const text=document.getElementById('text'+i).value.trim();
+      lines.push(questionNames[i-1],text || (recordings[i] ? '[Голосовой ответ — в аудиофайле]' : '[Ответ не заполнен]'),'');
+      if(recordings[i]){
+        const blob=recordings[i];
+        const ext=blob.type.includes('mp4')?'.mp4':(blob.type.includes('ogg')?'.ogg':'.webm');
+        entries.push({name:'Аудио/'+String(i).padStart(2,'0')+'_'+sanitize(questionNames[i-1])+ext,data:blob});
+        audioCount++;
+      }
+    }
+    lines.push('В конце — материалы',document.getElementById('portfolio').value.trim(),'','Дополнительная информация',document.getElementById('otherInfo').value.trim());
+    entries.unshift({name:'Ответы_Марии.txt',data:new TextEncoder().encode(lines.join('\n'))});
+    const photo=document.getElementById('portrait').files[0];
+    if(photo){
+      const ext=photo.type==='image/png'?'.png':(photo.type==='image/webp'?'.webp':'.jpg');
+      entries.push({name:'Фотография/Портрет'+ext,data:photo});
+    }
+    const zip=await makeZip(entries);
+    const url=URL.createObjectURL(zip);
+    const a=document.createElement('a');
+    a.href=url;a.download='Анкета_Мария_Волкова.zip';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='Архив собран. В нём текстовые ответы'+(audioCount?', '+audioCount+' аудиозаписей':'')+(photo?', фотография':'')+'. Отправь ZIP-файл собеседнику.';
+    const msg=document.getElementById('message');
+    msg.textContent='Анкета подготовлена к отправке.';
+    msg.className='ok';
+  }catch(error){
+    status.textContent='Не получилось собрать архив: '+error.message;
+  }finally{
+    btn.disabled=false;btn.textContent='Скачать заполненную анкету';
+  }
+});
+</script>
+</body>
+</html>
