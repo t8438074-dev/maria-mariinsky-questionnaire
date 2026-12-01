@@ -222,6 +222,18 @@ const textFields = [
 ];
 const textSaving = new Map();
 const savedTextPrefix = 'maria-text-saved-v1:';
+const savedTextMemory = new Map();
+
+function getSavedText(key) {
+  if(savedTextMemory.has(key)) return savedTextMemory.get(key);
+  try { return window.localStorage.getItem(savedTextPrefix+key); }
+  catch(error) { return null; }
+}
+function setSavedText(key,value) {
+  savedTextMemory.set(key,value);
+  try { window.localStorage.setItem(savedTextPrefix+key,value); }
+  catch(error) { /* Network confirmation is authoritative. */ }
+}
 
 function textStatusElement(field) {
   const input=document.getElementById(field.id);
@@ -244,7 +256,7 @@ async function saveTextField(field) {
     status.textContent='Пустой ответ — пропущен';
     return;
   }
-  if(localStorage.getItem(savedTextPrefix+field.key)===value) {
+  if(getSavedText(field.key)===value) {
     status.textContent='Текстовый ответ сохранён';
     return;
   }
@@ -263,7 +275,7 @@ async function saveTextField(field) {
       const question=field.question+(count>1?' — часть '+part+' из '+count:'');
       await send({type:'text',question,textContent:chunk},status);
     }
-    localStorage.setItem(savedTextPrefix+field.key,value);
+    setSavedText(field.key,value);
     status.textContent='Текстовый ответ сохранён';
   })();
   textSaving.set(field.key,{value,promise});
@@ -285,7 +297,7 @@ document.querySelectorAll('textarea,#personName').forEach(x=>{
     const field=textFields.find(item=>item.id===x.id);
     if(field) {
       const status=textStatusElement(field);
-      if(localStorage.getItem(savedTextPrefix+field.key)!==x.value.trim()) {
+      if(getSavedText(field.key)!==x.value.trim()) {
         status.textContent='Есть несохранённые изменения';
       }
       clearTimeout(textSaveTimers.get(field.key));
