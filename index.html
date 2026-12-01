@@ -276,25 +276,35 @@ function base64(blob) {
   });
 }
 function checkStatus(job) {
-  return new Promise((resolve,reject)=>{
+  return new Promise(resolve=>{
     const cb='__maria_'+id(),s=document.createElement('script');
     let done=false;
-    const finish=()=>{if(done)return;done=true;clearTimeout(t);s.remove();try{delete window[cb]}catch(e){}};
-    const t=setTimeout(()=>{finish();reject(new Error('Не удалось проверить сохранение.'))},15000);
-    window[cb]=v=>{finish();resolve(v)};
-    s.onerror=()=>{finish();reject(new Error('Нет ответа от хранилища.'))};
-    s.src=GOOGLE_SCRIPT_URL+'?job='+encodeURIComponent(job)+'&accessCode='+encodeURIComponent(code())+'&callback='+cb;
+    const finish=value=>{
+      if(done)return;
+      done=true;
+      clearTimeout(t);
+      s.remove();
+      try{delete window[cb]}catch(e){}
+      resolve(value);
+    };
+    const t=setTimeout(()=>finish({status:'retry',reason:'timeout'}),9000);
+    window[cb]=value=>finish(value);
+    s.onerror=()=>finish({status:'retry',reason:'redirect'});
+    s.src=GOOGLE_SCRIPT_URL+'?job='+encodeURIComponent(job)+
+      '&accessCode='+encodeURIComponent(code())+
+      '&callback='+cb+'&_='+Date.now();
     document.head.appendChild(s);
   });
 }
-async function waitSaved(job) {
-  for(let i=0;i<20;i++) {
-    const r=await checkStatus(job);
-    if(r.status==='saved')return;
-    if(r.status==='error')throw new Error(r.message||'Ошибка сохранения.');
-    await new Promise(ok=>setTimeout(ok,1100));
+async function waitSaved(job,statusElement) {
+  for(let i=0;i<8;i++) {
+    const result=await checkStatus(job);
+    if(result.status==='saved')return;
+    if(result.status==='error')throw new Error(result.message||'Google сообщил об ошибке сохранения.');
+    if(statusElement)statusElement.textContent='Файл отправлен. Проверяем сохранение… попытка '+(i+1)+' из 8.';
+    await new Promise(ok=>setTimeout(ok,900+i*350));
   }
-  throw new Error('Сервер не подтвердил сохранение. Запись осталась в открытой странице — повторите отправку.');
+  throw new Error('Google пока не подтвердил сохранение. Файл мог уже загрузиться. Не записывайте его повторно, пока не проверите папку Google Диска.');
 }
 async function send(payload,status) {
   if(!GOOGLE_SCRIPT_URL)throw new Error('Организатор ещё не подключил хранилище.');
@@ -306,7 +316,7 @@ async function send(payload,status) {
   status.textContent='Отправляем… Не закрывайте страницу.';
   await fetch(GOOGLE_SCRIPT_URL,{method:'POST',mode:'no-cors',redirect:'follow',
     headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload)});
-  await waitSaved(job);
+  await waitSaved(job,status);
 }
 function ext(mime) {
   if(mime.includes('mp4'))return 'm4a';
