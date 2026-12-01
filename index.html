@@ -357,7 +357,8 @@ async function start(i) {
       stream=null;recorder=null;active=0;clearTimeout(maxTimer);
       document.querySelector('[data-record="'+i+'"]').disabled=false;
       document.querySelector('[data-stop="'+i+'"]').disabled=true;
-      try{await saveAudioLocally(i,blob)}catch(storageError){}\n      await uploadAudio(i,blob);
+      try{await saveAudioLocally(i,blob)}catch(storageError){}
+      await uploadAudio(i,blob);
     };
     recorder.onerror=()=>{document.getElementById('status'+i).textContent='Ошибка записи. Проверьте доступ к микрофону.'};
     recorder.start();
