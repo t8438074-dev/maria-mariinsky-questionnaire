@@ -278,6 +278,7 @@ async function saveTextField(field) {
   }
 }
 
+const textSaveTimers = new Map();
 document.querySelectorAll('textarea,#personName').forEach(x=>{
   x.addEventListener('input',()=>{
     saveTextDraft();
@@ -287,13 +288,21 @@ document.querySelectorAll('textarea,#personName').forEach(x=>{
       if(localStorage.getItem(savedTextPrefix+field.key)!==x.value.trim()) {
         status.textContent='Есть несохранённые изменения';
       }
+      clearTimeout(textSaveTimers.get(field.key));
+      if(x.value.trim()) {
+        const timer=setTimeout(()=>{saveTextField(field).catch(()=>{});},1800);
+        textSaveTimers.set(field.key,timer);
+      }
     }
   });
 });
 textFields.forEach(field=>{
   const input=document.getElementById(field.id);
   textStatusElement(field);
-  input.addEventListener('blur',()=>{saveTextField(field).catch(()=>{});});
+  input.addEventListener('blur',()=>{
+    clearTimeout(textSaveTimers.get(field.key));
+    saveTextField(field).catch(()=>{});
+  });
 });
 
 async function openAudioDB() {
