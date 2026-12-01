@@ -387,7 +387,7 @@ document.getElementById('submitBtn').addEventListener('click',async()=>{
   const btn=document.getElementById('submitBtn'),status=document.getElementById('submitStatus'),msg=document.getElementById('message');
   btn.disabled=true;msg.className='';msg.textContent='';
   try {
-    if(!code())throw new Error('Введите код доступа, который выдал организатор.');
+    if(!code())throw new Error('Откройте персональную ссылку, которую прислал организатор.');
     for(let i=1;i<=9;i++){
       if(recordings[i]&&!uploaded.has(i)){
         await uploadAudio(i,recordings[i]);
